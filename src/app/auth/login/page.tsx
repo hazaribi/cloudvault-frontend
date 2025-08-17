@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import Logo from '@/components/Logo';
+
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -20,9 +22,24 @@ export default function LoginPage() {
 
     try {
       await login(email, password);
-      router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed');
+      // AuthContext handles the redirect
+    } catch (err: unknown) {
+      console.error('Login error:', err);
+      
+      // Handle specific error cases
+      const axiosError = err as { response?: { status?: number; data?: { error?: string } }; message?: string };
+      if (axiosError.response?.status === 429) {
+        setError('Too many login attempts. Please try again later.');
+      } else if (axiosError.response?.status === 403) {
+        console.log('403 Error details:', axiosError.response?.data);
+        setError(`Security error: ${axiosError.response?.data?.error || 'Please refresh and try again'}`);
+      } else if (axiosError.response?.status === 401) {
+        setError('Invalid email or password.');
+      } else if (axiosError.message) {
+        setError(axiosError.message);
+      } else {
+        setError(axiosError.response?.data?.error || 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -32,9 +49,15 @@ export default function LoginPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="max-w-md w-full space-y-8">
         <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Sign in to your account
-          </h2>
+          <div className="text-center">
+            <div className="flex justify-center">
+              <Logo size="xl" showText={true} />
+            </div>
+            <h2 className="mt-4 text-2xl font-bold text-gray-900">
+              Sign in
+            </h2>
+            <p className="mt-2 text-sm text-blue-600">Access your secure cloud storage</p>
+          </div>
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
@@ -76,7 +99,7 @@ export default function LoginPage() {
 
           <div className="text-center">
             <Link href="/auth/signup" className="text-indigo-600 hover:text-indigo-500">
-              Don't have an account? Sign up
+              Don&apos;t have an account? Sign up
             </Link>
           </div>
         </form>

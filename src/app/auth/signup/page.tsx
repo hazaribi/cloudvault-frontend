@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/contexts/AuthContext';
+import Logo from '@/components/Logo';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -19,11 +20,32 @@ export default function SignupPage() {
     setLoading(true);
     setError('');
 
+    // Basic validation
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters long');
+      setLoading(false);
+      return;
+    }
+
     try {
       await signup(email, password, name);
       router.push('/dashboard');
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Signup failed');
+    } catch (err: unknown) {
+      console.error('Signup error:', err);
+      
+      // Handle specific error cases
+      const axiosError = err as { response?: { status?: number; data?: { error?: string } }; message?: string };
+      if (axiosError.response?.status === 429) {
+        setError('Too many signup attempts. Please try again later.');
+      } else if (axiosError.response?.status === 403) {
+        setError('Security error. Please refresh the page and try again.');
+      } else if (axiosError.response?.status === 400) {
+        setError(axiosError.response?.data?.error || 'Invalid input. Please check your details.');
+      } else if (axiosError.message) {
+        setError(axiosError.message);
+      } else {
+        setError(axiosError.response?.data?.error || 'Signup failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -33,9 +55,13 @@ export default function SignupPage() {
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
       <div className="max-w-md w-full space-y-8">
         <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-            Create your account
-          </h2>
+          <div className="text-center">
+            <Logo size="lg" showText={true} />
+            <h2 className="mt-4 text-2xl font-bold text-gray-900">
+              Join CloudVault
+            </h2>
+            <p className="mt-2 text-sm text-gray-600">Create your secure cloud storage account</p>
+          </div>
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           <div className="rounded-md shadow-sm -space-y-px">
